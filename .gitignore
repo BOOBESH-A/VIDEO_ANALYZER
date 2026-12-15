@@ -1,0 +1,25 @@
+# Secrets & environment
+.env
+.env.local
+
+# Runtime uploads, JSON outputs, FAISS indexes, and LLM cache
+data/
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+*.m4v
+*.wav
+
+# Python / pytest / editors
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.DS_Store
+Thumbs.db
