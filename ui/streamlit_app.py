@@ -21,9 +21,21 @@ st.caption("Evidence-grounded explanations and chat with timestamped source clip
 
 
 def _api_get(path: str) -> Any:
-    r = requests.get(f"{API_URL}{path}", timeout=30)
-    r.raise_for_status()
-    return r.json()
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            r = requests.get(
+                f"{API_URL}{path}",
+                headers={"Connection": "close"},
+                timeout=30,
+            )
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(0.5 * (attempt + 1))
+    raise last_exc  # type: ignore[misc]
 
 
 def _fmt_ts(seconds: float) -> str:
@@ -343,6 +355,7 @@ with tab_chat:
                             "deep_search": deep_search,
                             "verify": verify_chat,
                         },
+                        headers={"Connection": "close"},
                         timeout=600,
                     )
                     resp.raise_for_status()
