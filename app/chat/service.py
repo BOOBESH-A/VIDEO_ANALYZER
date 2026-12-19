@@ -25,6 +25,7 @@ from app.schemas import (
     Claim,
     Group,
     Source,
+    TimedEvent,
     Video,
     VisualSegment,
 )
@@ -43,6 +44,15 @@ MISSING_EVIDENCE_REPLY = "I couldn't find that in the videos."
 _TS_HMS_RE = re.compile(r"\b([0-9]{1,2}):([0-5][0-9]):([0-5][0-9])\b")
 _TS_MS_RE = re.compile(r"\b([0-9]{1,3}):([0-5][0-9])\b")
 _TS_SEC_RE = re.compile(r"\b(?:at|around|near)\s+([0-9]+(?:\.[0-9]+)?)\s*(?:s|sec|secs|seconds)\b", re.IGNORECASE)
+_EVENT_ROUTE_RE = re.compile(
+    r"\b(how many|count|total|number of|did\s+\w+\s+hit|did\s+\w+\s+fall|which\s+hurdle|what\s+events?)\b",
+    re.IGNORECASE,
+)
+
+
+def classify_chat_route(question: str) -> str:
+    """Route counting / 'did it happen' questions to 'events', others to 'retrieval'."""
+    return "events" if _EVENT_ROUTE_RE.search(question) else "retrieval"
 
 WindowFrameSamplerFn = Callable[[str | Path, str | Path, float, float, float, int], List[Tuple[float, float, Path]]]
 FrameQAFn = Callable[[List[Path], str], str]
@@ -424,6 +434,26 @@ def answer_question(
 
     try:
         index = _load_scope_index(video_ids, store, embedder=use_embedder)
+        route = classify_chat_route(standalone_q)
+
+        # Normalize ref_ids cleanly to E0..Ek / EV0..EVk for strict ID-only LLM citations.
+        evidence_segs: List[IndexedSegment] = []
+        ref_map: Dict[str, Source] = {}
+
+        if route == "events":
+            ev_idx = 0
+            for vid in video_ids:
+                for ev in store.load_list("events", vid, TimedEvent):
+                    if ev.is_replay:
+                        continue
+                    eid = f"EV{ev_idx}"
+                    ev_idx += 1
+                    tgt = f" ({ev.target})" if ev.target else ""
+                    txt = f"Event: {ev.label} {ev.action}{tgt} [conf={ev.confidence:.2f}]".strip()
+                    src = Source(video_id=vid, start=ev.start, end=ev.end, modality="visual")
+                    evidence_segs.append(IndexedSegment(ref_id=eid, text=txt, source=src))
+                    ref_map[eid] = src
+
         retrieved = fused_retrieve(
             standalone_q,
             video_ids,
@@ -432,10 +462,6 @@ def answer_question(
             clip_text_encoder=clip_text_encoder,
             top_k=min(8, max(5, req.top_k)),
         )
-
-        # Normalize ref_ids cleanly to E0..Ek for strict ID-only LLM citations.
-        evidence_segs: List[IndexedSegment] = []
-        ref_map: Dict[str, Source] = {}
         for i, (seg, _) in enumerate(retrieved):
             eid = f"E{i}"
             evidence_segs.append(IndexedSegment(ref_id=eid, text=seg.text, source=seg.source))

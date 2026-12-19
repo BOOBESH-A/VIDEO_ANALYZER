@@ -195,3 +195,33 @@ class ChatResponse(BaseModel):
     warning: Optional[str] = None
     found_evidence: bool = True
 
+
+class ShotSegment(_Span):
+    """A continuous camera shot with replay/slow-motion flagging."""
+
+    shot_id: str
+    is_replay: bool = False
+    replay_of: Optional[str] = None
+    similarity: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class TrackedPerson(_Span):
+    """A tracked person across frames, optionally linked to a lane/name graphic."""
+
+    track_id: int
+    label: str = "person"
+    lane: Optional[str] = None
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class TimedEvent(_Span):
+    """A fine-grained event extracted from overlapping high-fps clips."""
+
+    event_id: str
+    label: str
+    action: str = ""
+    target: Optional[str] = None
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    shot_id: Optional[str] = None
+    is_replay: bool = False
+
