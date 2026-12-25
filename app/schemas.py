@@ -224,4 +224,17 @@ class TimedEvent(_Span):
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     shot_id: Optional[str] = None
     is_replay: bool = False
+    frame_idx: Optional[int] = None
+
+
+class FrameSignal(BaseModel):
+    """Per-frame kinematic & mask-overlap measurements for threshold-based event detection."""
+
+    video_id: str
+    frame_idx: int = Field(ge=0)
+    timestamp: float = Field(ge=0.0)
+    foot_to_bar_dist: Optional[float] = None
+    leg_bar_overlap: float = Field(default=0.0, ge=0.0, le=1.0)
+    bar_displacement: float = Field(default=0.0, ge=0.0)
+    leg_speed: float = Field(default=0.0, ge=0.0)
 
