@@ -7,6 +7,7 @@ import shutil
 from typing import Dict, List, Optional, Tuple
 
 from app.events.cotracker import FramePoints, PointTrackerFn, run_cotracker3
+from app.events.motion import estimate_camera_motion_series
 from app.events.sam2_tracker import (
     FrameMasks,
     NativeFrame,
@@ -41,8 +42,9 @@ def compute_frame_signals(
     frames: List[NativeFrame],
     masks_per_frame: List[FrameMasks],
     points_per_frame: List[FramePoints],
+    camera_shifts: Optional[List[Tuple[float, float]]] = None,
 ) -> List[FrameSignal]:
-    """Compute foot-to-bar distance, leg-bar mask overlap, bar displacement, and leg speed per frame."""
+    """Compute camera-compensated foot-to-bar distance, leg-bar overlap, bar displacement, and leg speed."""
     signals: List[FrameSignal] = []
     prev_bar: Optional[Tuple[float, float]] = None
     prev_foot: Optional[Tuple[float, float]] = None
@@ -51,15 +53,23 @@ def compute_frame_signals(
     for idx, (f_idx, ts, _) in enumerate(frames):
         masks = masks_per_frame[idx] if idx < len(masks_per_frame) else {}
         pts = points_per_frame[idx] if idx < len(points_per_frame) else {}
+        cam_dx, cam_dy = camera_shifts[idx] if (camera_shifts and idx < len(camera_shifts)) else (0.0, 0.0)
 
         foot_pt = pts.get("foot")
         bar_pt = pts.get("hurdle_bar")
         foot_bar_dist = _dist(foot_pt, bar_pt) if (foot_pt and bar_pt) else None
         overlap = _mask_overlap(masks.get("leg"), masks.get("hurdle_bar"))
 
-        bar_disp = _dist(bar_pt, prev_bar) if (bar_pt and prev_bar) else 0.0
+        if bar_pt and prev_bar:
+            bar_disp = math.hypot((bar_pt[0] - prev_bar[0]) - cam_dx, (bar_pt[1] - prev_bar[1]) - cam_dy)
+        else:
+            bar_disp = 0.0
+
         dt = (ts - prev_ts) if (prev_ts is not None and ts > prev_ts) else 0.0
-        leg_spd = (_dist(foot_pt, prev_foot) / dt) if (foot_pt and prev_foot and dt > 0.0) else 0.0
+        if foot_pt and prev_foot and dt > 0.0:
+            leg_spd = math.hypot((foot_pt[0] - prev_foot[0]) - cam_dx, (foot_pt[1] - prev_foot[1]) - cam_dy) / dt
+        else:
+            leg_spd = 0.0
 
         signals.append(
             FrameSignal(
@@ -155,9 +165,10 @@ def run_measure_first_pipeline(
     frame_dir = Path(work_dir) / f"{video_id}_native"
     try:
         _, frames = decoder(video_path, frame_dir)
+        cam_shifts = estimate_camera_motion_series(frames)
         masks = sam2_runner(frames, seed_points)
         points = point_tracker(frames, seed_points)
-        signals = compute_frame_signals(video_id, frames, masks, points)
+        signals = compute_frame_signals(video_id, frames, masks, points, camera_shifts=cam_shifts)
         events = detect_events_from_signals(video_id, signals)
         if store is not None:
             store.save("signals", video_id, signals)
