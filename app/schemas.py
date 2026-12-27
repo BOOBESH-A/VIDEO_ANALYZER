@@ -238,3 +238,43 @@ class FrameSignal(BaseModel):
     bar_displacement: float = Field(default=0.0, ge=0.0)
     leg_speed: float = Field(default=0.0, ge=0.0)
 
+
+class EntityRecord(BaseModel):
+    """On-screen / spoken entity fact (name, lane, country, clock/time, score)."""
+
+    name: str
+    lane: Optional[str] = None
+    country: Optional[str] = None
+    time_str: Optional[str] = None
+    score: Optional[str] = None
+    source: Source
+
+
+class VideoEntityTable(BaseModel):
+    """Per-video entity table built from change-triggered OCR and speech."""
+
+    video_id: str
+    entities: List[EntityRecord] = Field(default_factory=list)
+
+
+class StructuredSegmentEvent(_Span):
+    """Fixed-form structured event for a short video segment."""
+
+    description: str = ""
+    who: List[str] = Field(default_factory=list)
+    what: str = ""
+    outcome: str = ""
+    camera_angle: str = ""
+    is_replay: bool = False
+
+
+class CrossVideoLink(BaseModel):
+    """Link connecting the same person, replay, or alternate angle across videos."""
+
+    video_a: str
+    video_b: str
+    entity_name: Optional[str] = None
+    link_type: Literal["same_person", "replay", "alternate_angle", "same_event"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    evidence: List[Source] = Field(default_factory=list)
+
