@@ -1,9 +1,16 @@
 import tempfile
 from pathlib import Path
 
-from app.plan_a import build_entity_table, link_across_videos, segment_and_extract_events
+from app.plan_a import (
+    build_entity_table,
+    count_persistent_state_changes,
+    detect_adaptive_segments,
+    link_across_videos,
+    segment_and_extract_events,
+)
 from app.schemas import AudioSegment, CrossVideoLink, StructuredSegmentEvent, VideoEntityTable, VisualSegment
 from app.storage import JsonStore
+from eval.hurdle_key import evaluate_hurdle_predictions
 
 
 def test_plan_a_facts_events_and_cross_video_links():
@@ -68,3 +75,41 @@ def test_plan_a_facts_events_and_cross_video_links():
         types = {lk.link_type for lk in links}
         assert "same_person" in types and "replay" in types
         assert store.load_list("plan_a_links", "all", CrossVideoLink) == links
+
+
+def test_adaptive_segments_state_counting_and_hurdle_key():
+    import numpy as np
+
+    ts = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    embs = np.array(
+        [
+            [1.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 1.0],  # embedding drift at 2.0s
+            [0.0, 1.0],
+            [0.0, 1.0],
+            [0.0, 1.0],
+        ],
+        dtype=np.float32,
+    )
+    motion = [0.01, 0.01, 0.12, 0.02, 0.01, 0.01]  # motion peak at 2.0s
+    segs = detect_adaptive_segments("v1", ts, embs, motion, shot_cuts=[])
+    assert len(segs) == 2
+    assert segs[0][2] is False  # quiet
+    assert segs[1][2] is True   # active (4-8 fps)
+
+    evs = [
+        StructuredSegmentEvent(video_id="v1", start=2.0, end=3.0, who=["Jane Doe"], what="hurdle_2", outcome="hurdle knocked down", is_replay=False),
+        StructuredSegmentEvent(video_id="v1", start=7.0, end=8.0, who=["Jane Doe"], what="hurdle_4", outcome="hurdle knocked down", is_replay=False),
+        StructuredSegmentEvent(video_id="v1", start=14.0, end=15.0, who=["Jane Doe"], what="hurdle_4", outcome="hurdle knocked down", is_replay=True),
+    ]
+    counted = count_persistent_state_changes(evs, target_outcome="knocked down")
+    assert len(counted) == 2  # replay excluded
+
+    scores = evaluate_hurdle_predictions(
+        [
+            ("How many hurdles did she knock down?", "events", "She knocked down 2 hurdles."),
+            ("What lane is she in?", "retrieval", "She is in Lane 4."),
+        ]
+    )
+    assert scores == {"route_accuracy": 1.0, "answer_keyword_accuracy": 1.0}
