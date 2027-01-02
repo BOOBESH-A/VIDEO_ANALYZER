@@ -13,7 +13,7 @@ def inspect_store(db_path: str | Path) -> Dict[str, Any]:
     """Return all entities, events, text_spans, clips, and counts from KnowledgeStore."""
     store = KnowledgeStore(db_path)
     entities = store.get_entities()
-    events_res = store.query_events(include_replays=True)
+    events_res = store.query_events()
     events = events_res["events"]
     text_spans = store.search_text("")
 
