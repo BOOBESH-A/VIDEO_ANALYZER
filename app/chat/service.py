@@ -418,6 +418,7 @@ def answer_question(
 
     videos = _resolve_scope_videos(req.scope, req.scope_id, store)
     if not videos:
+        _write_trace(prompt, " ".join(lines))
         return ChatResponse(
             answer=MISSING_EVIDENCE_REPLY,
             standalone_question=standalone_q,
@@ -503,8 +504,54 @@ def answer_question(
                 evidence_segs.append(seg)
                 ref_map[seg.ref_id] = seg.source
 
+        def _write_trace(
+            llm_prompt_text: str,
+            raw_answer_text: str,
+        ) -> None:
+            import json as _json
+            from uuid import uuid4 as _uuid4
+            traces_dir = work_path / "traces"
+            traces_dir.mkdir(parents=True, exist_ok=True)
+            trace_obj = {
+                "raw_question": req.question,
+                "rewritten_query": standalone_q,
+                "intent": "rag_default",
+                "tools_called": [
+                    {
+                        "tool": "fused_retrieve",
+                        "args": {
+                            "query": standalone_q,
+                            "video_ids": video_ids,
+                            "top_k": min(8, max(5, req.top_k)),
+                        },
+                    }
+                ],
+                "rows_returned": [
+                    {
+                        "ref_id": seg.ref_id,
+                        "video_id": seg.source.video_id,
+                        "start": seg.source.start,
+                        "end": seg.source.end,
+                        "modality": seg.source.modality,
+                        "text_preview": seg.text[:200],
+                    }
+                    for seg in evidence_segs
+                ],
+                "k_and_thresholds": {
+                    "req_top_k": req.top_k,
+                    "effective_top_k": min(8, max(5, req.top_k)),
+                    "nli_high_confidence": settings.nli_high_confidence,
+                },
+                "llm_prompt": llm_prompt_text,
+                "raw_answer": raw_answer_text,
+            }
+            trace_file = traces_dir / f"trace_{int(time.time() * 1000)}_{_uuid4().hex[:6]}.json"
+            trace_file.write_text(_json.dumps(trace_obj, indent=2), encoding="utf-8")
+
         if not evidence_segs:
-            return ChatResponse(
+            _write_trace("", MISSING_EVIDENCE_REPLY)
+            _write_trace(prompt, " ".join(lines))
+        return ChatResponse(
                 answer=MISSING_EVIDENCE_REPLY,
                 standalone_question=standalone_q,
                 used_look_closer=req.look_closer,
@@ -533,7 +580,9 @@ def answer_question(
         )
 
         if not draft.found_answer or not draft.claims:
-            return ChatResponse(
+            _write_trace(prompt, MISSING_EVIDENCE_REPLY)
+            _write_trace(prompt, " ".join(lines))
+        return ChatResponse(
                 answer=MISSING_EVIDENCE_REPLY,
                 standalone_question=standalone_q,
                 used_look_closer=req.look_closer,
@@ -557,7 +606,8 @@ def answer_question(
                 claims.append(Claim(text=dc.text.strip(), citations=cites))
 
         if not claims:
-            return ChatResponse(
+            _write_trace(prompt, " ".join(lines))
+        return ChatResponse(
                 answer=MISSING_EVIDENCE_REPLY,
                 standalone_question=standalone_q,
                 used_look_closer=req.look_closer,
@@ -592,6 +642,7 @@ def answer_question(
                     seen_cites.add(k)
                     all_cites.append(s)
 
+        _write_trace(prompt, " ".join(lines))
         return ChatResponse(
             answer=" ".join(lines),
             standalone_question=standalone_q,

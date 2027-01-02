@@ -1,0 +1,82 @@
+{
+  "athlete_list": {
+    "type": "list",
+    "true_answer": null,
+    "paraphrases": [
+      "list all athletes",
+      "list out all the names of the athletes who participated in the race",
+      "who ran in this race?",
+      "names of the competitors",
+      "which athletes are in the race and which lanes are they in",
+      "who are the runners in this event?",
+      "give me the full athlete roster",
+      "show all participants in the race",
+      "who competed in this hurdles final?",
+      "list every athlete shown in the race"
+    ]
+  },
+  "lane_of_named_athlete": {
+    "type": "lookup",
+    "true_answer": null,
+    "paraphrases": [
+      "which lane is <ATHLETE_NAME> in?",
+      "what lane did <ATHLETE_NAME> run in?",
+      "lane number for <ATHLETE_NAME>",
+      "where is <ATHLETE_NAME> positioned?",
+      "in which lane is <ATHLETE_NAME>?",
+      "tell me <ATHLETE_NAME>'s lane",
+      "which starting lane belongs to <ATHLETE_NAME>?",
+      "find the lane of <ATHLETE_NAME>",
+      "what is <ATHLETE_NAME>'s lane assignment?",
+      "lane for <ATHLETE_NAME>"
+    ]
+  },
+  "winner": {
+    "type": "lookup",
+    "true_answer": null,
+    "paraphrases": [
+      "who won the race?",
+      "who finished first?",
+      "who is the winner?",
+      "which athlete came in 1st place?",
+      "who crossed the finish line first?",
+      "name the race winner",
+      "who took gold in this race?",
+      "which runner won?",
+      "who placed first?",
+      "who is in 1st place?"
+    ]
+  },
+  "hurdles_fell_count": {
+    "type": "count",
+    "true_answer": null,
+    "paraphrases": [
+      "how many hurdles fell?",
+      "count how many hurdles were knocked over",
+      "how many hurdles were knocked down?",
+      "number of hurdles that fell",
+      "how many hurdles got hit and fell?",
+      "total hurdles knocked over in the race",
+      "how many hurdles went down?",
+      "count the fallen hurdles",
+      "how many hurdles did athletes knock over?",
+      "what is the count of fallen hurdles?"
+    ]
+  },
+  "when_each_fall_happened": {
+    "type": "moment",
+    "true_answer": null,
+    "paraphrases": [
+      "when did each hurdle fall?",
+      "at what timestamps did hurdles fall?",
+      "when were hurdles knocked over?",
+      "give the times when each fall happened",
+      "what time did the hurdle falls occur?",
+      "show timestamps for every hurdle fall",
+      "when did athletes knock over hurdles?",
+      "list the timestamps of each fallen hurdle",
+      "at what second did each hurdle fall?",
+      "when did the hurdles go down?"
+    ]
+  }
+}
